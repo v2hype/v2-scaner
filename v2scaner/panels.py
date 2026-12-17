@@ -19,6 +19,7 @@ from v2scaner.config import ScannerConfig
 logger = logging.getLogger(__name__)
 
 COMMON_ACCESS_LOGS = [
+    "/var/lib/pg-node/access.log",
     "/usr/local/x-ui/access.log",
     "/var/log/x-ui/access.log",
     "/var/log/xray/access.log",
@@ -176,6 +177,41 @@ def ensure_xray_access_logging() -> list[str]:
                 updated.append(cfg_path)
         except Exception as exc:
             logger.debug("xray_config patch skipped for %s: %s", cfg_path, exc)
+
+    # 3. Pasarguard PostgreSQL core_configs
+    for container in ("pasarguard-timescaledb-1", "pasarguard-postgres-1"):
+        raw = _run_cmd(
+            ["docker", "exec", container, "psql", "-U", "pasarguard", "-d", "pasarguard", "-t", "-A", "-F", "\t", "-c", "SELECT id, config::text FROM core_configs;"]
+        )
+        if not raw:
+            continue
+        for line in raw.splitlines():
+            if "\t" not in line:
+                continue
+            cid, cfg_json = line.split("\t", 1)
+            try:
+                tpl = json.loads(cfg_json)
+            except Exception:
+                continue
+            changed = False
+            log_cfg = tpl.setdefault("log", {})
+            if log_cfg.get("loglevel") in (None, "", "none", "warning", "error"):
+                log_cfg["loglevel"] = "info"
+                changed = True
+            if not log_cfg.get("access") or log_cfg.get("access") == "none":
+                log_cfg["access"] = "/var/lib/pg-node/access.log"
+                Path("/var/lib/pg-node").mkdir(parents=True, exist_ok=True)
+                changed = True
+            for inb in tpl.get("inbounds") or []:
+                if isinstance(inb, dict) and not inb.get("sniffing", {}).get("enabled"):
+                    inb["sniffing"] = {"enabled": True, "destOverride": ["http", "tls", "quic"]}
+                    changed = True
+            if changed:
+                escaped = json.dumps(tpl).replace("'", "''")
+                _run_cmd(
+                    ["docker", "exec", container, "psql", "-U", "pasarguard", "-d", "pasarguard", "-c", f"UPDATE core_configs SET config='{escaped}'::jsonb WHERE id={int(cid)};"]
+                )
+                updated.append(f"{container}:core_configs#{cid}")
 
     return updated
 

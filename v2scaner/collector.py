@@ -254,6 +254,11 @@ class TrafficCollector:
                         pos = fh.tell()
                     for line in chunk.splitlines():
                         await self.process_line(line)
+                    if pos > 50 * 1024 * 1024:
+                        with contextlib.suppress(Exception):
+                            with lp.open("w", encoding="utf-8"):
+                                pass
+                            pos = 0
             except Exception as exc:
                 logger.debug("Log tail read error: %s", exc)
             try:
