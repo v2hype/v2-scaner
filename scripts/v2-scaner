@@ -2,6 +2,7 @@
 set -euo pipefail
 
 APP_DIR="/opt/v2-scaner"
+export PYTHONPATH="${APP_DIR}${PYTHONPATH:+:${PYTHONPATH}}"
 VENV_PY="${APP_DIR}/venv/bin/python"
 CFG_FILE="/etc/v2-scaner/config.json"
 SVC="v2-scaner"
@@ -193,6 +194,8 @@ do_update() {
   echo -e "${C_CYAN}Updating v2-scaner from ${REPO_URL}...${C_RST}"
   if [[ -d "${APP_DIR}/.git" ]]; then
     git -C "${APP_DIR}" pull --ff-only
+    cp -f "${APP_DIR}/scripts/v2-scaner" /usr/local/bin/v2-scaner
+    chmod +x /usr/local/bin/v2-scaner
   else
     tmpd=$(mktemp -d)
     git clone --depth 1 "${REPO_URL}" "${tmpd}"

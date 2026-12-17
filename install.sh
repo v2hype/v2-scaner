@@ -30,6 +30,9 @@ fi
 python3 -m venv "${APP_DIR}/venv"
 "${APP_DIR}/venv/bin/pip" install --upgrade pip -q
 "${APP_DIR}/venv/bin/pip" install -q -r "${APP_DIR}/requirements.txt"
+for sp in "${APP_DIR}"/venv/lib/python*/site-packages; do
+  [[ -d "${sp}" ]] && echo "${APP_DIR}" > "${sp}/v2scaner.pth"
+done
 
 mkdir -p "${CFG_DIR}" "${DATA_DIR}"
 cp -f "${APP_DIR}/scripts/v2-scaner" /usr/local/bin/v2-scaner
