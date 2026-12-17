@@ -204,6 +204,12 @@ class PanelSyncClient:
                     if users:
                         return ptype if ptype != "auto" else "xui", users, True
 
+        # 1b. Try local Pasarguard PostgreSQL container if running on this server
+        if ptype in ("pasarguard", "auto"):
+            pg_users = self._read_local_pasarguard_db()
+            if pg_users:
+                return "pasarguard", pg_users, True
+
         base = (self.cfg.panel_url or "").strip().rstrip("/")
         if not base:
             return ptype, [], False
@@ -266,6 +272,44 @@ class PanelSyncClient:
                     "inbound": f"{r['protocol']} · {inb_name}",
                 }
         return list(seen.values()) if seen else None
+
+    @staticmethod
+    def _read_local_pasarguard_db() -> list[dict[str, Any]] | None:
+        import time as _time
+
+        for container in ("pasarguard-timescaledb-1", "pasarguard-postgres-1"):
+            sql = (
+                "SELECT username, status, COALESCE(used_traffic, 0), COALESCE(data_limit, 0), "
+                "COALESCE(EXTRACT(EPOCH FROM expire)::bigint, 0), "
+                "COALESCE(EXTRACT(EPOCH FROM online_at)::bigint, 0) "
+                "FROM users ORDER BY id DESC LIMIT 2000;"
+            )
+            out = _run_cmd(["docker", "exec", container, "psql", "-U", "pasarguard", "-d", "pasarguard", "-t", "-A", "-F", "\t", "-c", sql])
+            if not out:
+                continue
+            now = int(_time.time())
+            users: list[dict[str, Any]] = []
+            for line in out.splitlines():
+                parts = line.split("\t")
+                if len(parts) < 6 or not parts[0].strip():
+                    continue
+                uname = parts[0].strip()
+                online_ts = int(parts[5]) if parts[5].strip().lstrip("-").isdigit() else 0
+                users.append(
+                    {
+                        "username": uname,
+                        "status": parts[1].strip() or "active",
+                        "used_bytes": int(parts[2]) if parts[2].strip().isdigit() else 0,
+                        "total_bytes": int(parts[3]) if parts[3].strip().isdigit() else 0,
+                        "expire_at": int(parts[4]) if parts[4].strip().lstrip("-").isdigit() else 0,
+                        "sub_url": "",
+                        "inbound": "pasarguard",
+                        "is_online": online_ts > 0 and (now - online_ts) <= 180,
+                    }
+                )
+            if users:
+                return users
+        return None
 
     async def _fetch_marzban_like(self, http: aiohttp.ClientSession, base: str, ssl_opt: Any) -> list[dict[str, Any]]:
         token = self.cfg.panel_token.strip()
