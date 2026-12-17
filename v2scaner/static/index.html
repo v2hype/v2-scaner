@@ -48,20 +48,27 @@
   }
   .brand { display:flex; align-items:center; gap:10px; }
   .logo-badge {
-    position:relative; width:42px; height:42px; border-radius:13px;
-    background:linear-gradient(145deg,#0b1220,#111c33);
-    border:1.5px solid rgba(16,185,129,.55); color:#34d399;
+    position:relative; width:46px; height:46px; border-radius:14px;
+    background:linear-gradient(145deg,#070d18,#0f172a);
+    border:1.5px solid rgba(16,185,129,.65); color:#34d399;
     display:grid; place-items:center;
-    box-shadow:0 8px 20px rgba(16,185,129,.22), inset 0 1px 1px rgba(255,255,255,.12);
-    overflow:hidden;
+    box-shadow:0 8px 22px rgba(16,185,129,.25), inset 0 1px 1px rgba(255,255,255,.12);
+    overflow:hidden; flex-shrink:0;
+  }
+  .logo-badge::before {
+    content:""; position:absolute; inset:-50%;
+    background:conic-gradient(from 0deg, transparent 0deg, rgba(16,185,129,.35) 55deg, transparent 100deg);
+    animation:sweepSpin 3s linear infinite;
   }
   .logo-badge::after {
-    content:""; position:absolute; inset:-4px; border-radius:16px;
-    border:1.5px solid rgba(14,165,233,.45);
-    animation:radarPing 2.2s ease-out infinite;
-    pointer-events:none;
+    content:""; position:absolute; inset:3px; border-radius:10px;
+    background:linear-gradient(145deg,#09111f,#111c33);
+    z-index:0;
   }
-  @keyframes radarPing { 0%{transform:scale(.85);opacity:.85} 100%{transform:scale(1.25);opacity:0} }
+  .logo-badge svg { position:relative; z-index:1; }
+  .term-cursor { animation:blinkCur 1s steps(2, start) infinite; }
+  @keyframes sweepSpin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+  @keyframes blinkCur { 0%,49%{opacity:1} 50%,100%{opacity:0} }
   .svg-ico { width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:2.1; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
   .brand-title { font-family:'Outfit',sans-serif; font-weight:900; font-size:19px; letter-spacing:-.3px; }
   .brand-sub { font-size:11px; color:var(--muted); font-weight:600; }
@@ -128,12 +135,28 @@
   .btn-red { background:linear-gradient(135deg,#ef4444,#dc2626); color:#fff; }
   .btn-ghost { background:var(--card2); border:1px solid var(--line); color:var(--txt); }
 
-  .table-wrap { overflow-x:auto; }
-  table { width:100%; border-collapse:collapse; font-size:13px; }
-  th { text-align:right; font-size:11px; color:var(--muted); font-weight:800; padding:10px 12px; border-bottom:1px solid var(--line); white-space:nowrap; }
-  td { padding:11px 12px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  .table-wrap { overflow-x:auto; border:1px solid var(--line); border-radius:16px; }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  th {
+    text-align:right; font-size:11px; color:var(--muted); font-weight:800;
+    padding:11px 12px; background:var(--card2); border-bottom:1px solid var(--line);
+    border-left:1px solid var(--line); white-space:nowrap;
+  }
+  td {
+    padding:10px 12px; border-bottom:1px solid var(--line); border-left:1px solid var(--line);
+    vertical-align:middle;
+  }
+  th:last-child, td:last-child { border-left:0; }
+  tbody tr:nth-child(even) { background:rgba(148,163,184,.04); }
   tr.row-click { cursor:pointer; transition:background .15s ease; }
-  tr.row-click:hover { background:var(--card2); }
+  tr.row-click:hover { background:rgba(37,99,235,.06); }
+  .nowrap { white-space:nowrap; }
+  .clip { max-width:210px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:block; }
+  .dev-pill {
+    display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:8px;
+    background:var(--card2); border:1px solid var(--line); font-size:11.5px; font-weight:700;
+    max-width:210px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
 
   .badge-on { background:rgba(16,185,129,.12); color:#059669; border:1px solid rgba(16,185,129,.35); padding:3px 9px; border-radius:999px; font-size:11px; font-weight:800; display:inline-flex; align-items:center; gap:5px; }
   .badge-off { background:rgba(100,116,139,.12); color:var(--muted); border:1px solid var(--line); padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700; display:inline-flex; align-items:center; gap:5px; }
@@ -161,7 +184,7 @@
   <div class="login-card">
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px;">
       <div class="logo-badge">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line class="term-cursor" x1="12" y1="18" x2="20" y2="18"/></svg>
       </div>
       <div>
         <div class="brand-title">v2-scaner</div>
@@ -186,7 +209,7 @@
   <header class="topbar">
     <div class="brand">
       <div class="logo-badge">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line class="term-cursor" x1="12" y1="18" x2="20" y2="18"/></svg>
       </div>
       <div>
         <div class="brand-title">v2-scaner <span style="font-size:11px;color:var(--blue);">by SpeediT</span></div>
@@ -433,20 +456,31 @@ async function loadOverview() {
   $('logStatus').textContent = d.log_active ? 'لاگ زنده فعال' : 'لاگ غیرفعال';
 }
 
+function fmtDevice(raw, isMob) {
+  const s = String(raw || '').trim();
+  if (!s) return isMob ? 'Mobile' : '—';
+  if (/Mozilla\//i.test(s)) {
+    const m = s.match(/(iPhone|iPad|Android|Windows|Macintosh|Linux)/i);
+    return m ? `Browser (${m[1]})` : 'Browser';
+  }
+  const clean = s.replace(/\s+CFNetwork\/[^\s]+/gi, '').replace(/\s+Darwin\/[^\s]+/gi, '').trim();
+  return clean.length > 32 ? clean.slice(0, 32) + '…' : clean;
+}
+
 async function loadUsers() {
   const q = encodeURIComponent($('userSearch').value || '');
   const on = $('onlineOnly').checked ? '1' : '0';
   const res = await api(`/api/users?q=${q}&online=${on}`);
   $('usersBody').innerHTML = res.users.map(u => `
     <tr class="row-click" onclick="openUser('${esc(u.username)}')">
-      <td><b>${esc(u.username)}</b><div class="brand-sub">${esc(u.inbound || '')}</div></td>
-      <td>${u.is_online ? '<span class="badge-on"><span class="dot"></span>آنلاین</span>' : '<span class="badge-off">آفلاین</span>'}</td>
-      <td class="mono">${esc(u.last_domain || '—')}</td>
-      <td class="mono">${esc(u.last_ip || '—')}</td>
-      <td>${esc(u.device_info || (u.last_is_mobile ? 'Mobile' : '—'))}</td>
-      <td>${u.last_country ? `${esc(u.last_country_code)} · ${esc(u.last_country)} (${esc(u.last_city)})<div class="brand-sub">${esc(u.last_isp)} ${esc(u.last_asn)}</div>` : '—'}</td>
-      <td>${fmtBytes(u.used_bytes)} / ${u.total_bytes ? fmtBytes(u.total_bytes) : '∞'}</td>
-      <td>${fmtTime(u.last_seen)}</td>
+      <td class="nowrap"><b>${esc(u.username)}</b><div class="brand-sub">${esc(u.inbound || '')}</div></td>
+      <td class="nowrap">${u.is_online ? '<span class="badge-on"><span class="dot"></span>آنلاین</span>' : '<span class="badge-off">آفلاین</span>'}</td>
+      <td class="mono"><span class="clip" title="${esc(u.last_domain || '')}">${esc(u.last_domain || '—')}</span></td>
+      <td class="mono nowrap">${esc(u.last_ip || '—')}</td>
+      <td><span class="dev-pill" title="${esc(u.device_info || '')}">${esc(fmtDevice(u.device_info, u.last_is_mobile))}</span></td>
+      <td>${u.last_country ? `<span class="clip" title="${esc(u.last_country)} (${esc(u.last_city)}) · ${esc(u.last_isp)}">${esc(u.last_country_code)} · ${esc(u.last_country)} (${esc(u.last_city)})</span><div class="brand-sub clip" title="${esc(u.last_isp)} ${esc(u.last_asn)}">${esc(u.last_isp)} ${esc(u.last_asn)}</div>` : '—'}</td>
+      <td class="nowrap">${fmtBytes(u.used_bytes)} / ${u.total_bytes ? fmtBytes(u.total_bytes) : '∞'}</td>
+      <td class="nowrap">${fmtTime(u.last_seen)}</td>
     </tr>
   `).join('') || '<tr><td colspan="8" style="text-align:center;color:var(--muted);">کاربری یافت نشد.</td></tr>';
 }
