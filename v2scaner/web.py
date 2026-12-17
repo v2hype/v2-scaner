@@ -223,7 +223,7 @@ def create_web_app(cfg: ScannerConfig, db: ScannerDB, collector: TrafficCollecto
 
     @_require_auth
     async def api_auto_connect(request: web.Request) -> web.Response:
-        patched = ensure_xray_access_logging()
+        patched = ensure_xray_access_logging(restart_services=True)
         detected = detect_panels()
         if detected:
             d = detected[0]

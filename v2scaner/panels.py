@@ -120,9 +120,12 @@ def detect_panels() -> list[DetectedPanel]:
     return found
 
 
-def ensure_xray_access_logging() -> list[str]:
+def ensure_xray_access_logging(*, restart_services: bool = False) -> list[str]:
     """Ensure Xray access log (info) + sniffing are enabled on local 3x-ui/Marzban/Pasarguard configs."""
     updated: list[str] = []
+    restart_xui = False
+    restart_marzban = False
+    pg_containers: set[str] = set()
 
     # 1. Local 3x-ui / Nova-X SQLite xrayTemplateConfig
     for dbp in COMMON_XUI_DBS:
@@ -150,6 +153,7 @@ def ensure_xray_access_logging() -> list[str]:
                     con.execute("UPDATE settings SET value=? WHERE key='xrayTemplateConfig'", (json.dumps(tpl),))
                     con.commit()
                     updated.append(dbp)
+                    restart_xui = True
             con.close()
         except Exception as exc:
             logger.debug("xrayTemplateConfig patch skipped for %s: %s", dbp, exc)
@@ -175,6 +179,7 @@ def ensure_xray_access_logging() -> list[str]:
             if changed:
                 p.write_text(json.dumps(tpl, indent=2), encoding="utf-8")
                 updated.append(cfg_path)
+                restart_marzban = True
         except Exception as exc:
             logger.debug("xray_config patch skipped for %s: %s", cfg_path, exc)
 
@@ -212,6 +217,15 @@ def ensure_xray_access_logging() -> list[str]:
                     ["docker", "exec", container, "psql", "-U", "pasarguard", "-d", "pasarguard", "-c", f"UPDATE core_configs SET config='{escaped}'::jsonb WHERE id={int(cid)};"]
                 )
                 updated.append(f"{container}:core_configs#{cid}")
+                pg_containers.add(container)
+
+    if restart_services:
+        if restart_xui:
+            _run_cmd(["systemctl", "restart", "x-ui"])
+        if restart_marzban:
+            _run_cmd(["marzban", "restart"])
+        if pg_containers:
+            _run_cmd(["docker", "restart", "pasarguard-pasarguard-1", "node"])
 
     return updated
 
@@ -315,10 +329,21 @@ class PanelSyncClient:
 
         for container in ("pasarguard-timescaledb-1", "pasarguard-postgres-1"):
             sql = (
-                "SELECT id, username, status, COALESCE(used_traffic, 0), COALESCE(data_limit, 0), "
-                "COALESCE(EXTRACT(EPOCH FROM expire)::bigint, 0), "
-                "COALESCE(EXTRACT(EPOCH FROM online_at)::bigint, 0) "
-                "FROM users ORDER BY id DESC LIMIT 2000;"
+                "SELECT u.id, u.username, u.status, COALESCE(u.used_traffic, 0), COALESCE(u.data_limit, 0), "
+                "COALESCE(EXTRACT(EPOCH FROM u.expire)::bigint, 0), "
+                "COALESCE(EXTRACT(EPOCH FROM u.online_at)::bigint, 0), "
+                "COALESCE(s.ip, ''), COALESCE(s.user_agent, ''), "
+                "COALESCE(h.device_os, ''), COALESCE(h.os_version, ''), COALESCE(h.device_model, '') "
+                "FROM users u "
+                "LEFT JOIN LATERAL ("
+                "  SELECT ip, user_agent FROM user_subscription_updates "
+                "  WHERE user_id = u.id ORDER BY id DESC LIMIT 1"
+                ") s ON TRUE "
+                "LEFT JOIN LATERAL ("
+                "  SELECT device_os, os_version, device_model FROM user_hwids "
+                "  WHERE user_id = u.id ORDER BY last_used_at DESC NULLS LAST, id DESC LIMIT 1"
+                ") h ON TRUE "
+                "ORDER BY u.id DESC LIMIT 2000;"
             )
             out = _run_cmd(["docker", "exec", container, "psql", "-U", "pasarguard", "-d", "pasarguard", "-t", "-A", "-F", "\t", "-c", sql])
             if not out:
@@ -327,11 +352,18 @@ class PanelSyncClient:
             users: list[dict[str, Any]] = []
             for line in out.splitlines():
                 parts = line.split("\t")
-                if len(parts) < 7 or not parts[1].strip():
+                if len(parts) < 12 or not parts[1].strip():
                     continue
                 uid = parts[0].strip()
                 uname = parts[1].strip()
                 online_ts = int(parts[6]) if parts[6].strip().lstrip("-").isdigit() else 0
+                sub_ip = parts[7].strip()
+                ua = parts[8].strip()
+                d_os = parts[9].strip()
+                d_ver = parts[10].strip()
+                d_mod = parts[11].strip()
+                dev_parts = [p for p in (d_mod, f"{d_os} {d_ver}".strip(), ua) if p]
+                dev_str = " · ".join(dict.fromkeys(dev_parts))
                 users.append(
                     {
                         "xray_id": uid,
@@ -343,6 +375,8 @@ class PanelSyncClient:
                         "sub_url": "",
                         "inbound": "pasarguard",
                         "is_online": online_ts > 0 and (now - online_ts) <= 180,
+                        "last_ip": sub_ip,
+                        "device_info": dev_str,
                     }
                 )
             if users:

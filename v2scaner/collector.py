@@ -99,9 +99,19 @@ class TrafficCollector:
         if ptype:
             self.panel_type_active = ptype
         if users:
+            # Resolve GeoIP for users that have a panel-reported IP (cached in SQLite geo_cache)
+            ips_to_fetch = list({str(u.get("last_ip") or "") for u in users if u.get("last_ip")})[:30]
+            if ips_to_fetch:
+                geos = await asyncio.gather(*(self.resolve_geo(ip) for ip in ips_to_fetch), return_exceptions=True)
+                geo_map = {ip: (g if isinstance(g, dict) else {}) for ip, g in zip(ips_to_fetch, geos)}
+            else:
+                geo_map = {}
             for u in users:
                 if u.get("xray_id"):
                     self._alias_map[str(u["xray_id"])] = u["username"]
+                ip = str(u.get("last_ip") or "")
+                if ip and ip in geo_map:
+                    u["geo"] = geo_map[ip]
             await self.db.upsert_panel_users(users, self.panel_type_active)
 
     async def start(self) -> list[asyncio.Task[Any]]:

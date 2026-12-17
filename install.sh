@@ -83,7 +83,7 @@ from pathlib import Path
 from v2scaner.config import ScannerConfig, hash_password
 from v2scaner.panels import detect_panels, ensure_xray_access_logging
 
-ensure_xray_access_logging()
+ensure_xray_access_logging(restart_services=True)
 cfg = ScannerConfig.load(Path('${CFG_DIR}/config.json'))
 cfg.port = int('${WEB_PORT}')
 cfg.username = '${WEB_USER}'
