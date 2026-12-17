@@ -1,0 +1,241 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+APP_DIR="/opt/v2-scaner"
+VENV_PY="${APP_DIR}/venv/bin/python"
+CFG_FILE="/etc/v2-scaner/config.json"
+SVC="v2-scaner"
+REPO_URL="https://github.com/v2hype/v2-scaner.git"
+
+C_RST="\033[0m"
+C_BOLD="\033[1m"
+C_CYAN="\033[1;36m"
+C_GREEN="\033[1;32m"
+C_YELLOW="\033[1;33m"
+C_RED="\033[1;31m"
+C_GRAY="\033[0;37m"
+
+py_cfg() {
+  "${VENV_PY}" -c "
+import json, sys
+from pathlib import Path
+from v2scaner.config import ScannerConfig, hash_password
+cfg = ScannerConfig.load(Path('${CFG_FILE}'))
+$1
+"
+}
+
+server_ip() {
+  curl -fsSL -m 3 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}'
+}
+
+issue_ip_ssl() {
+  local ip
+  ip=$(server_ip)
+  mkdir -p /etc/v2-scaner/ssl
+  openssl req -x509 -nodes -newkey rsa:2048 -days 825 \
+    -keyout /etc/v2-scaner/ssl/key.pem \
+    -out /etc/v2-scaner/ssl/cert.pem \
+    -subj "/CN=${ip}" \
+    -addext "subjectAltName=IP:${ip}" >/dev/null 2>&1
+  py_cfg "
+cfg.ssl_enabled = True
+cfg.ssl_domain = '${ip}'
+cfg.ssl_cert = '/etc/v2-scaner/ssl/cert.pem'
+cfg.ssl_key = '/etc/v2-scaner/ssl/key.pem'
+cfg.save(Path('${CFG_FILE}'))
+"
+  echo -e "${C_GREEN}[OK] Self-signed SAN SSL issued for IP ${ip}${C_RST}"
+}
+
+issue_domain_ssl() {
+  read -rp "Enter domain (must point to this server): " dom
+  dom="${dom// /}"
+  if [[ -z "${dom}" ]]; then echo -e "${C_RED}[ERR] Empty domain.${C_RST}"; return; fi
+  if ! command -v certbot >/dev/null 2>&1; then
+    apt-get update -qq && apt-get install -y -qq certbot >/dev/null
+  fi
+  systemctl stop "${SVC}" || true
+  certbot certonly --standalone --non-interactive --agree-tos --register-unsafely-without-email -d "${dom}"
+  py_cfg "
+cfg.ssl_enabled = True
+cfg.ssl_domain = '${dom}'
+cfg.ssl_cert = '/etc/letsencrypt/live/${dom}/fullchain.pem'
+cfg.ssl_key = '/etc/letsencrypt/live/${dom}/privkey.pem'
+cfg.save(Path('${CFG_FILE}'))
+"
+  systemctl start "${SVC}"
+  echo -e "${C_GREEN}[OK] Let's Encrypt SSL enabled for ${dom}${C_RST}"
+}
+
+banner() {
+  clear
+  local svc_state web_port ssl_on panel_t panel_url proto host_disp
+  svc_state=$(systemctl is-active "${SVC}" 2>/dev/null || echo "inactive")
+  web_port=$(py_cfg "print(cfg.port)")
+  ssl_on=$(py_cfg "print('ON' if cfg.ssl_enabled else 'OFF')")
+  panel_t=$(py_cfg "print(cfg.panel_type)")
+  panel_url=$(py_cfg "print(cfg.panel_url or 'Local DB / Auto')")
+  proto=$(py_cfg "print('https' if cfg.ssl_enabled else 'http')")
+  host_disp=$(py_cfg "print(cfg.ssl_domain or '')")
+  [[ -z "${host_disp}" ]] && host_disp=$(server_ip)
+
+  echo -e "${C_CYAN}╔══════════════════════════════════════════════════════════════╗${C_RST}"
+  echo -e "${C_CYAN}║${C_RST}          ${C_BOLD}v2-scaner${C_RST}  ·  VPN Traffic & Domain Scanner          ${C_CYAN}║${C_RST}"
+  echo -e "${C_CYAN}║${C_RST}                    Created by ${C_GREEN}SpeediT${C_RST}                        ${C_CYAN}║${C_RST}"
+  echo -e "${C_CYAN}╠══════════════════════════════════════════════════════════════╣${C_RST}"
+  echo -e "${C_CYAN}║${C_RST}  Web Service : $([[ "${svc_state}" == "active" ]] && echo -e "${C_GREEN}● RUNNING${C_RST}" || echo -e "${C_RED}● STOPPED${C_RST}")       SSL : ${C_YELLOW}${ssl_on}${C_RST}        Port : ${C_BOLD}${web_port}${C_RST}     ${C_CYAN}║${C_RST}"
+  echo -e "${C_CYAN}║${C_RST}  Panel Type  : ${C_BOLD}${panel_t}${C_RST}  (${panel_url})"
+  echo -e "${C_CYAN}║${C_RST}  Web URL     : ${C_GREEN}${proto}://${host_disp}:${web_port}${C_RST}"
+  echo -e "${C_CYAN}╚══════════════════════════════════════════════════════════════╝${C_RST}"
+  echo ""
+}
+
+menu_web() {
+  while true; do
+    banner
+    echo -e "  ${C_CYAN}[1]${C_RST} Start / Restart Web Panel"
+    echo -e "  ${C_CYAN}[2]${C_RST} Stop Web Panel"
+    echo -e "  ${C_CYAN}[3]${C_RST} Change Web Port"
+    echo -e "  ${C_CYAN}[4]${C_RST} Change Web Username & Password"
+    echo -e "  ${C_CYAN}[5]${C_RST} Issue SSL Certificate (Domain - Let's Encrypt)"
+    echo -e "  ${C_CYAN}[6]${C_RST} Issue SSL Certificate (Server IP - Self-Signed)"
+    echo -e "  ${C_CYAN}[7]${C_RST} Disable SSL (HTTP mode)"
+    echo -e "  ${C_CYAN}[0]${C_RST} Back"
+    echo ""
+    read -rp "Select option: " ch
+    case "${ch}" in
+      1) systemctl restart "${SVC}" && echo -e "${C_GREEN}[OK] Restarted.${C_RST}" ;;
+      2) systemctl stop "${SVC}" && echo -e "${C_YELLOW}[OK] Stopped.${C_RST}" ;;
+      3)
+        read -rp "New port: " np
+        if [[ "${np}" =~ ^[0-9]+$ ]]; then
+          py_cfg "cfg.port = int('${np}'); cfg.save(Path('${CFG_FILE}'))"
+          systemctl restart "${SVC}"
+          echo -e "${C_GREEN}[OK] Port updated to ${np}.${C_RST}"
+        fi ;;
+      4)
+        read -rp "New username [admin]: " nu
+        nu="${nu:-admin}"
+        read -rsp "New password: " npw; echo
+        if [[ -n "${npw}" ]]; then
+          py_cfg "cfg.username='${nu}'; cfg.password_hash=hash_password('''${npw}'''); cfg.save(Path('${CFG_FILE}'))"
+          systemctl restart "${SVC}"
+          echo -e "${C_GREEN}[OK] Credentials updated.${C_RST}"
+        fi ;;
+      5) issue_domain_ssl ;;
+      6) issue_ip_ssl && systemctl restart "${SVC}" ;;
+      7) py_cfg "cfg.ssl_enabled=False; cfg.save(Path('${CFG_FILE}'))" && systemctl restart "${SVC}" ;;
+      0) return ;;
+    esac
+    read -rp "Press Enter..." _
+  done
+}
+
+menu_panel() {
+  banner
+  echo -e "${C_YELLOW}Scanning server for installed VPN panels & Xray logs...${C_RST}"
+  "${VENV_PY}" -c "
+from pathlib import Path
+from v2scaner.config import ScannerConfig
+from v2scaner.panels import detect_panels, ensure_xray_access_logging
+cfg = ScannerConfig.load(Path('${CFG_FILE}'))
+patched = ensure_xray_access_logging()
+if patched:
+    print('Patched Xray access logging in:', patched)
+found = detect_panels()
+for idx, p in enumerate(found, 1):
+    print(f'  [{idx}] {p.title} | type={p.panel_type} | url={p.url} | log={p.access_log or \"auto\"}')
+if not found:
+    print('  No local panel auto-detected. You can connect manually in the Web UI.')
+"
+  echo ""
+  read -rp "Run auto-connect to #1 detected panel? [Y/n]: " ans
+  if [[ "${ans:-Y}" =~ ^[Yy]$ ]]; then
+    "${VENV_PY}" -c "
+from pathlib import Path
+from v2scaner.config import ScannerConfig
+from v2scaner.panels import detect_panels
+cfg = ScannerConfig.load(Path('${CFG_FILE}'))
+found = detect_panels()
+if found:
+    d = found[0]
+    cfg.panel_type = d.panel_type
+    if d.url: cfg.panel_url = d.url
+    if d.access_log: cfg.access_log_path = d.access_log
+    cfg.save(Path('${CFG_FILE}'))
+    print('Connected to', d.title)
+"
+    systemctl restart "${SVC}"
+  fi
+  read -rp "Press Enter..." _
+}
+
+menu_status() {
+  banner
+  echo -e "${C_BOLD}--- Service Status ---${C_RST}"
+  systemctl --no-pager -l status "${SVC}" | head -n 18 || true
+  echo ""
+  echo -e "${C_BOLD}--- Live Health Check ---${C_RST}"
+  "${VENV_PY}" -c "
+import asyncio
+from pathlib import Path
+from v2scaner.config import ScannerConfig
+from v2scaner.panels import PanelSyncClient
+cfg = ScannerConfig.load(Path('${CFG_FILE}'))
+ptype, users, ok = asyncio.run(PanelSyncClient(cfg).fetch_users())
+print(f'VPN Panel ({ptype}): {\"CONNECTED\" if ok else \"DISCONNECTED\"} | Users Synced: {len(users)}')
+"
+  read -rp "Press Enter..." _
+}
+
+do_update() {
+  echo -e "${C_CYAN}Updating v2-scaner from ${REPO_URL}...${C_RST}"
+  if [[ -d "${APP_DIR}/.git" ]]; then
+    git -C "${APP_DIR}" pull --ff-only
+  else
+    tmpd=$(mktemp -d)
+    git clone --depth 1 "${REPO_URL}" "${tmpd}"
+    cp -rf "${tmpd}/v2scaner" "${APP_DIR}/"
+    cp -f "${tmpd}/scripts/v2-scaner" /usr/local/bin/v2-scaner
+    chmod +x /usr/local/bin/v2-scaner
+    rm -rf "${tmpd}"
+  fi
+  "${APP_DIR}/venv/bin/pip" install -q -r "${APP_DIR}/requirements.txt"
+  systemctl restart "${SVC}"
+  echo -e "${C_GREEN}[OK] v2-scaner updated & restarted.${C_RST}"
+  read -rp "Press Enter..." _
+}
+
+do_uninstall() {
+  read -rp "Are you sure you want to completely uninstall v2-scaner? [y/N]: " ans
+  if [[ "${ans}" =~ ^[Yy]$ ]]; then
+    systemctl stop "${SVC}" 2>/dev/null || true
+    systemctl disable "${SVC}" 2>/dev/null || true
+    rm -f "/etc/systemd/system/${SVC}.service"
+    systemctl daemon-reload
+    rm -rf "${APP_DIR}" /etc/v2-scaner /var/lib/v2-scaner /usr/local/bin/v2-scaner
+    echo -e "${C_GREEN}[OK] v2-scaner removed cleanly.${C_RST}"
+    exit 0
+  fi
+}
+
+while true; do
+  banner
+  echo -e "  ${C_CYAN}[1]${C_RST} Web Panel & VPN Status (Diagnostics)"
+  echo -e "  ${C_CYAN}[2]${C_RST} Auto-Detect & Connect VPN Panel"
+  echo -e "  ${C_CYAN}[3]${C_RST} Manage Web Panel (Port, User/Pass, SSL IP/Domain)"
+  echo -e "  ${C_CYAN}[4]${C_RST} Update v2-scaner"
+  echo -e "  ${C_CYAN}[5]${C_RST} Uninstall v2-scaner"
+  echo -e "  ${C_CYAN}[0]${C_RST} Exit"
+  echo ""
+  read -rp "Select an option: " opt
+  case "${opt}" in
+    1) menu_status ;;
+    2) menu_panel ;;
+    3) menu_web ;;
+    4) do_update ;;
+    5) do_uninstall ;;
+    0) exit 0 ;;
+  esac
+done

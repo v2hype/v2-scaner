@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>v2-scaner · SpeediT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Outfit:wght@700;800;900&family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg:#f1f5fb; --card:#ffffff; --card2:#f8fbff; --line:#e2e8f0;
+    --txt:#0f172a; --muted:#64748b; --blue:#2563eb; --sky:#0ea5e9;
+    --green:#10b981; --amber:#f59e0b; --red:#ef4444; --shadow:rgba(15,23,42,.08);
+  }
+  body.dark {
+    --bg:#090d16; --card:#111827; --card2:#162033; --line:#1f2937;
+    --txt:#f8fafc; --muted:#94a3b8; --shadow:rgba(0,0,0,.45);
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body {
+    font-family:'Vazirmatn',system-ui,sans-serif;
+    background:var(--bg); color:var(--txt); min-height:100vh;
+    transition:background .25s ease, color .25s ease;
+  }
+  .mono { font-family:'JetBrains Mono',monospace; }
+  .hidden { display:none !important; }
+
+  /* Login Screen */
+  .login-wrap {
+    min-height:100vh; display:flex; align-items:center; justify-content:center; padding:18px;
+    background:radial-gradient(circle at 18% 15%, rgba(37,99,235,.14), transparent 44%),
+               radial-gradient(circle at 82% 85%, rgba(16,185,129,.12), transparent 44%), var(--bg);
+  }
+  .login-card {
+    width:100%; max-width:390px; background:var(--card); border:1px solid var(--line);
+    border-radius:26px; padding:28px 24px;
+    box-shadow:0 24px 55px var(--shadow);
+    animation:popIn .45s cubic-bezier(.16,1,.3,1);
+  }
+  @keyframes popIn { from{opacity:0;transform:translateY(16px) scale(.97)} to{opacity:1;transform:none} }
+
+  /* Topbar & Shell */
+  .topbar {
+    position:sticky; top:0; z-index:30; background:var(--card); border-bottom:1px solid var(--line);
+    padding:12px 20px; display:flex; align-items:center; justify-content:space-between; gap:12px;
+    box-shadow:0 4px 18px var(--shadow);
+  }
+  .brand { display:flex; align-items:center; gap:10px; }
+  .logo-badge {
+    width:38px; height:38px; border-radius:12px;
+    background:linear-gradient(135deg,#2563eb,#0ea5e9); color:#fff;
+    display:grid; place-items:center; font-weight:900;
+    box-shadow:0 8px 18px rgba(37,99,235,.28);
+  }
+  .brand-title { font-family:'Outfit',sans-serif; font-weight:900; font-size:19px; letter-spacing:-.3px; }
+  .brand-sub { font-size:11px; color:var(--muted); font-weight:600; }
+
+  .top-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .pill {
+    display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:999px;
+    font-size:12px; font-weight:700; border:1px solid var(--line); background:var(--card2);
+  }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--green); animation:pulse 1.6s infinite; }
+  .dot.off { background:var(--red); animation:none; }
+  @keyframes pulse { 0%{opacity:1;transform:scale(1)} 50%{opacity:.55;transform:scale(1.3)} 100%{opacity:1;transform:scale(1)} }
+
+  .container { max-width:1320px; margin:0 auto; padding:20px 16px 40px; }
+
+  /* Tabs */
+  .tabs { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:18px; }
+  .tab {
+    display:inline-flex; align-items:center; gap:7px; padding:10px 16px; border-radius:14px;
+    border:1px solid var(--line); background:var(--card); color:var(--muted);
+    font-family:'Vazirmatn',sans-serif; font-size:13px; font-weight:700; cursor:pointer;
+    box-shadow:0 4px 10px var(--shadow); transition:transform .16s ease, border-color .16s ease, color .16s ease;
+  }
+  .tab:hover { transform:translateY(-2px); color:var(--txt); }
+  .tab.active {
+    background:linear-gradient(135deg,#2563eb,#0ea5e9); color:#fff; border-color:transparent;
+    box-shadow:0 10px 22px rgba(37,99,235,.26);
+  }
+
+  /* 3D KPI Cards */
+  .kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; margin-bottom:20px; }
+  .kpi {
+    background:var(--card); border:1px solid var(--line); border-radius:20px; padding:16px 18px;
+    box-shadow:0 10px 24px var(--shadow);
+    transition:transform .2s ease, box-shadow .2s ease;
+  }
+  .kpi:hover { transform:translateY(-3px); }
+  .kpi-lbl { font-size:12px; color:var(--muted); font-weight:700; margin-bottom:8px; display:flex; align-items:center; justify-content:space-between; }
+  .kpi-val { font-family:'Outfit',sans-serif; font-size:30px; font-weight:900; line-height:1.1; }
+
+  /* Panels & Tables */
+  .card {
+    background:var(--card); border:1px solid var(--line); border-radius:22px; padding:18px;
+    box-shadow:0 12px 28px var(--shadow); margin-bottom:18px;
+  }
+  .card-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+  .card-title { font-size:15px; font-weight:800; display:flex; align-items:center; gap:8px; }
+
+  .toolbar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .inp, select {
+    background:var(--card2); border:1px solid var(--line); color:var(--txt);
+    border-radius:12px; padding:10px 13px; font-family:inherit; font-size:13px; outline:none;
+    transition:border-color .15s ease;
+  }
+  .inp:focus { border-color:var(--blue); }
+  .btn {
+    display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    border:0; border-radius:12px; padding:10px 15px; font-family:inherit; font-size:13px; font-weight:800;
+    cursor:pointer; transition:transform .14s ease, opacity .14s ease;
+  }
+  .btn:active { transform:scale(.98); }
+  .btn-primary { background:linear-gradient(135deg,#2563eb,#0ea5e9); color:#fff; box-shadow:0 8px 18px rgba(37,99,235,.24); }
+  .btn-green { background:linear-gradient(135deg,#10b981,#059669); color:#fff; }
+  .btn-red { background:linear-gradient(135deg,#ef4444,#dc2626); color:#fff; }
+  .btn-ghost { background:var(--card2); border:1px solid var(--line); color:var(--txt); }
+
+  .table-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th { text-align:right; font-size:11px; color:var(--muted); font-weight:800; padding:10px 12px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  td { padding:11px 12px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  tr.row-click { cursor:pointer; transition:background .15s ease; }
+  tr.row-click:hover { background:var(--card2); }
+
+  .badge-on { background:rgba(16,185,129,.12); color:#059669; border:1px solid rgba(16,185,129,.35); padding:3px 9px; border-radius:999px; font-size:11px; font-weight:800; display:inline-flex; align-items:center; gap:5px; }
+  .badge-off { background:rgba(100,116,139,.12); color:var(--muted); border:1px solid var(--line); padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700; display:inline-flex; align-items:center; gap:5px; }
+  .badge-alert { background:rgba(239,68,68,.12); color:#dc2626; border:1px solid rgba(239,68,68,.35); padding:3px 9px; border-radius:999px; font-size:11px; font-weight:800; }
+
+  /* Modal */
+  .modal-bg {
+    position:fixed; inset:0; background:rgba(15,23,42,.55); z-index:60;
+    display:flex; align-items:center; justify-content:center; padding:16px;
+  }
+  .modal {
+    width:100%; max-width:780px; max-height:88vh; overflow-y:auto;
+    background:var(--card); border:1px solid var(--line); border-radius:24px; padding:22px;
+    box-shadow:0 28px 65px rgba(0,0,0,.35); animation:popIn .25s ease;
+  }
+  .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; }
+  .field { display:flex; flex-direction:column; gap:6px; margin-bottom:12px; }
+  .field label { font-size:12px; font-weight:700; color:var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- Login View -->
+<div id="loginView" class="login-wrap hidden">
+  <div class="login-card">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px;">
+      <div class="logo-badge">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 3"/></svg>
+      </div>
+      <div>
+        <div class="brand-title">v2-scaner</div>
+        <div class="brand-sub">پنل مانیتورینگ زنده کاربران · SpeediT</div>
+      </div>
+    </div>
+    <div class="field">
+      <label>نام کاربری</label>
+      <input id="loginUser" class="inp" value="admin" />
+    </div>
+    <div class="field">
+      <label>رمز عبور</label>
+      <input id="loginPass" type="password" class="inp" placeholder="••••••••" />
+    </div>
+    <div id="loginErr" style="color:var(--red);font-size:12px;font-weight:700;margin-bottom:10px;"></div>
+    <button class="btn btn-primary" style="width:100%;" onclick="doLogin()">ورود به پنل اسکنر</button>
+  </div>
+</div>
+
+<!-- Dashboard View -->
+<div id="appView" class="hidden">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-badge">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 3"/></svg>
+      </div>
+      <div>
+        <div class="brand-title">v2-scaner <span style="font-size:11px;color:var(--blue);">by SpeediT</span></div>
+        <div class="brand-sub" id="panelBadgeText">در حال اتصال به پنل...</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="pill"><span class="dot" id="logDot"></span><span id="logStatus">لاگ زنده</span></span>
+      <button class="btn btn-ghost" onclick="toggleTheme()" title="تغییر تم">🌓 تم</button>
+      <button class="btn btn-ghost" onclick="refreshAll()">🔄 بروزرسانی</button>
+      <button class="btn btn-red" onclick="doLogout()">خروج</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- KPIs -->
+    <section class="kpi-grid">
+      <div class="kpi"><div class="kpi-lbl">کل کاربران پنل</div><div class="kpi-val" id="kTotal">0</div></div>
+      <div class="kpi"><div class="kpi-lbl">کاربران آنلاین (زنده)</div><div class="kpi-val" style="color:var(--green);" id="kOnline">0</div></div>
+      <div class="kpi"><div class="kpi-lbl">کاربران آفلاین</div><div class="kpi-val" style="color:var(--muted);" id="kOffline">0</div></div>
+      <div class="kpi"><div class="kpi-lbl">بازدیدهای ۲۴ ساعت</div><div class="kpi-val" style="color:var(--blue);" id="kVisits">0</div></div>
+      <div class="kpi"><div class="kpi-lbl">هشدارهای سایت حساس</div><div class="kpi-val" style="color:var(--red);" id="kAlerts">0</div></div>
+    </section>
+
+    <!-- Nav Tabs -->
+    <nav class="tabs">
+      <button class="tab active" onclick="switchTab('users', this)">👥 کاربران زنده</button>
+      <button class="tab" onclick="switchTab('visits', this)">🌐 ترافیک و سایت‌ها</button>
+      <button class="tab" onclick="switchTab('sensitive', this)">🚨 سایت‌های حساس و هشدارها</button>
+      <button class="tab" onclick="switchTab('settings', this)">⚙️ اتصال پنل و تنظیمات</button>
+    </nav>
+
+    <!-- Tab: Users -->
+    <section id="tab-users" class="card">
+      <div class="card-head">
+        <div class="card-title">👥 لیست زنده کاربران پنل (کلیک روی کاربر = مشاهده سایت‌های بازدیدشده)</div>
+        <div class="toolbar">
+          <input id="userSearch" class="inp" placeholder="جستجوی نام کاربر، دامنه، IP یا کشور..." oninput="loadUsers()" style="min-width:250px;" />
+          <label class="pill" style="cursor:pointer;"><input type="checkbox" id="onlineOnly" onchange="loadUsers()" /> فقط آنلاین‌ها</label>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>نام کاربر / کانفیگ</th>
+              <th>وضعیت لحظه‌ای</th>
+              <th>آخرین سایت بازدیدشده</th>
+              <th>آی‌پی دستگاه</th>
+              <th>موقعیت دستگاه و ISP</th>
+              <th>مصرف</th>
+              <th>آخرین فعالیت</th>
+            </tr>
+          </thead>
+          <tbody id="usersBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Tab: Live Visits -->
+    <section id="tab-visits" class="card hidden">
+      <div class="card-head">
+        <div class="card-title">🌐 جریان زنده سایت‌های بازدیدشده</div>
+        <div class="toolbar">
+          <input id="visitSearch" class="inp" placeholder="فیلتر بر اساس نام کاربر، دامنه یا IP..." oninput="loadVisits()" style="min-width:250px;" />
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>زمان</th>
+              <th>کاربر</th>
+              <th>دامنه / سایت مقصد</th>
+              <th>پورت / پروتکل</th>
+              <th>آی‌پی دستگاه</th>
+              <th>موقعیت و اپراتور</th>
+            </tr>
+          </thead>
+          <tbody id="visitsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Tab: Sensitive Sites -->
+    <section id="tab-sensitive" class="hidden">
+      <div class="card">
+        <div class="card-head"><div class="card-title">🎯 تعریف سایت یا کلمه کلیدی حساس</div></div>
+        <div class="toolbar">
+          <input id="sensPat" class="inp" placeholder="مثال: instagram.com یا *.binance.com" style="min-width:260px;" />
+          <input id="sensNote" class="inp" placeholder="توضیح (اختیاری)" />
+          <button class="btn btn-red" onclick="addSensitive()">➕ افزودن به لیست حساس</button>
+        </div>
+        <div id="sensList" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div class="card-title">🚨 گزارش لحظه‌ای ورود کاربران به سایت‌های حساس</div></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>زمان</th>
+                <th>کاربر</th>
+                <th>سایت بازدیدشده</th>
+                <th>قانون حساس</th>
+                <th>اینباند / پنل</th>
+                <th>آی‌پی و موقعیت دستگاه</th>
+              </tr>
+            </thead>
+            <tbody id="alertsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab: Settings -->
+    <section id="tab-settings" class="card hidden">
+      <div class="card-head">
+        <div class="card-title">⚙️ اتصال مستقیم به پنل VPN و تنظیمات هشدار</div>
+        <button class="btn btn-green" onclick="autoConnect()">⚡ تشخیص خودکار و اتصال به پنل</button>
+      </div>
+      <div id="detectedBox" style="margin-bottom:14px;font-size:12px;color:var(--muted);"></div>
+      <div class="grid2">
+        <div class="field">
+          <label>نوع پنل VPN</label>
+          <select id="sPanelType">
+            <option value="auto">تشخیص خودکار (Auto)</option>
+            <option value="xui">3x-ui / Sanaei</option>
+            <option value="nova">Nova-X</option>
+            <option value="marzban">Marzban</option>
+            <option value="pasarguard">Pasarguard</option>
+            <option value="hmpanel">HMPanel</option>
+          </select>
+        </div>
+        <div class="field"><label>آدرس پنل (اختیاری برای پنل محلی)</label><input id="sPanelUrl" class="inp" placeholder="http://127.0.0.1:2053" /></div>
+        <div class="field"><label>نام کاربری پنل</label><input id="sPanelUser" class="inp" /></div>
+        <div class="field"><label>رمز عبور پنل (یا API Token)</label><input id="sPanelPass" type="password" class="inp" placeholder="در صورت تغییر وارد کنید" /></div>
+        <div class="field"><label>مسیر فایل access.log (اختیاری)</label><input id="sLogPath" class="inp" placeholder="/var/log/x-ui/access.log" /></div>
+        <div class="field"><label>توکن ربات تلگرام برای هشدار سایت حساس</label><input id="sTgToken" class="inp" placeholder="123456:ABC..." /></div>
+        <div class="field"><label>آیدی عددی ادمین تلگرام (Chat ID)</label><input id="sTgChat" class="inp" placeholder="123456789" /></div>
+        <div class="field"><label>رمز جدید پنل وب v2-scaner (اختیاری)</label><input id="sNewPass" type="password" class="inp" placeholder="رمز جدید..." /></div>
+      </div>
+      <button class="btn btn-primary" onclick="saveSettings()">💾 ذخیره تنظیمات و همگام‌سازی</button>
+      <span id="saveMsg" style="margin-right:10px;font-size:12px;font-weight:700;color:var(--green);"></span>
+    </section>
+  </main>
+</div>
+
+<!-- User Detail Modal -->
+<div id="userModal" class="modal-bg hidden" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="card-head">
+      <div class="card-title" id="mTitle">👤 جزئیات کاربر</div>
+      <button class="btn btn-ghost" onclick="closeModal()">✖ بستن</button>
+    </div>
+    <div id="mMeta" style="margin-bottom:14px;font-size:13px;line-height:1.9;"></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>سایت / دامنه بازدیدشده</th><th>تعداد</th><th>آی‌پی و موقعیت</th><th>آخرین بازدید</th></tr></thead>
+        <tbody id="mDomains"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let currentTab = 'users';
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function fmtBytes(b) {
+  b = Number(b || 0);
+  if (b <= 0) return '0 MB';
+  const gb = b / (1024**3);
+  return gb >= 1 ? gb.toFixed(2) + ' GB' : (b / (1024**2)).toFixed(1) + ' MB';
+}
+function fmtTime(ts) {
+  if (!ts) return '—';
+  const d = new Date(ts * 1000);
+  return d.toLocaleString('fa-IR', { hour:'2-digit', minute:'2-digit', second:'2-digit', month:'2-digit', day:'2-digit' });
+}
+function toggleTheme() { document.body.classList.toggle('dark'); }
+
+async function api(url, opts) {
+  const r = await fetch(url, opts);
+  if (r.status === 401) { showLogin(); throw new Error('401'); }
+  return r.json();
+}
+function showLogin() { $('loginView').classList.remove('hidden'); $('appView').classList.add('hidden'); }
+function showApp() { $('loginView').classList.add('hidden'); $('appView').classList.remove('hidden'); }
+
+async function doLogin() {
+  $('loginErr').textContent = '';
+  const r = await fetch('/api/login', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ username: $('loginUser').value, password: $('loginPass').value })
+  });
+  const d = await r.json();
+  if (!r.ok) { $('loginErr').textContent = d.error || 'خطا در ورود'; return; }
+  showApp();
+  refreshAll();
+}
+async function doLogout() { await fetch('/api/logout', {method:'POST'}); showLogin(); }
+
+function switchTab(name, btn) {
+  currentTab = name;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  ['users','visits','sensitive','settings'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== name));
+  refreshAll();
+}
+
+async function loadOverview() {
+  const res = await api('/api/overview');
+  const d = res.data;
+  $('kTotal').textContent = d.total_users;
+  $('kOnline').textContent = d.online_users;
+  $('kOffline').textContent = d.offline_users;
+  $('kVisits').textContent = d.visits_24h;
+  $('kAlerts').textContent = d.alerts_24h;
+  $('panelBadgeText').textContent = `پنل متصل: ${d.panel_type || 'auto'} (${d.panel_connected ? 'متصل ✅' : 'در انتظار اتصال'})`;
+  $('logDot').className = 'dot' + (d.log_active ? '' : ' off');
+  $('logStatus').textContent = d.log_active ? 'لاگ زنده فعال' : 'لاگ غیرفعال';
+}
+
+async function loadUsers() {
+  const q = encodeURIComponent($('userSearch').value || '');
+  const on = $('onlineOnly').checked ? '1' : '0';
+  const res = await api(`/api/users?q=${q}&online=${on}`);
+  $('usersBody').innerHTML = res.users.map(u => `
+    <tr class="row-click" onclick="openUser('${esc(u.username)}')">
+      <td><b>${esc(u.username)}</b><div class="brand-sub">${esc(u.inbound || '')}</div></td>
+      <td>${u.is_online ? '<span class="badge-on"><span class="dot"></span>آنلاین</span>' : '<span class="badge-off">آفلاین</span>'}</td>
+      <td class="mono">${esc(u.last_domain || '—')}</td>
+      <td class="mono">${esc(u.last_ip || '—')}</td>
+      <td>${u.last_country ? `${esc(u.last_country_code)} · ${esc(u.last_country)} (${esc(u.last_city)})<div class="brand-sub">${esc(u.last_isp)}</div>` : '—'}</td>
+      <td>${fmtBytes(u.used_bytes)} / ${u.total_bytes ? fmtBytes(u.total_bytes) : '∞'}</td>
+      <td>${fmtTime(u.last_seen)}</td>
+    </tr>
+  `).join('') || '<tr><td colspan="7" style="text-align:center;color:var(--muted);">کاربری یافت نشد.</td></tr>';
+}
+
+async function loadVisits() {
+  const q = encodeURIComponent($('visitSearch').value || '');
+  const res = await api(`/api/visits?q=${q}`);
+  $('visitsBody').innerHTML = res.visits.map(v => `
+    <tr>
+      <td>${fmtTime(v.seen_at)}</td>
+      <td><b>${esc(v.username)}</b></td>
+      <td class="mono">${esc(v.domain)}</td>
+      <td class="mono">${esc(v.protocol)}:${v.dest_port}</td>
+      <td class="mono">${esc(v.client_ip || '—')}</td>
+      <td>${v.country ? `${esc(v.country_code)} · ${esc(v.country)} (${esc(v.city)}) · ${esc(v.isp)}` : '—'}</td>
+    </tr>
+  `).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--muted);">ترافیکی ثبت نشده است.</td></tr>';
+}
+
+async function loadSensitive() {
+  const res = await api('/api/sensitive');
+  $('sensList').innerHTML = res.rules.map(r => `
+    <span class="pill">${esc(r.pattern)} <button class="btn btn-red" style="padding:2px 7px;font-size:11px;" onclick="delSensitive(${r.id})">✖</button></span>
+  `).join('') || '<span class="brand-sub">هیچ سایت حساسی تعریف نشده است.</span>';
+
+  $('alertsBody').innerHTML = res.alerts.map(a => `
+    <tr>
+      <td>${fmtTime(a.seen_at)}</td>
+      <td><b>${esc(a.username)}</b></td>
+      <td class="mono" style="color:var(--red);font-weight:800;">${esc(a.domain)}</td>
+      <td><span class="badge-alert">${esc(a.pattern)}</span></td>
+      <td>${esc(a.inbound || '—')} (${esc(a.panel_type)})</td>
+      <td class="mono">${esc(a.client_ip || '—')} · ${esc(a.location)}</td>
+    </tr>
+  `).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--muted);">هشداری ثبت نشده است.</td></tr>';
+}
+
+async function addSensitive() {
+  const pattern = $('sensPat').value.trim();
+  if (!pattern) return;
+  await api('/api/sensitive', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ pattern, note: $('sensNote').value })
+  });
+  $('sensPat').value = ''; $('sensNote').value = '';
+  loadSensitive(); loadOverview();
+}
+async function delSensitive(id) { await api(`/api/sensitive/${id}`, {method:'DELETE'}); loadSensitive(); loadOverview(); }
+
+async function loadSettings() {
+  const res = await api('/api/settings');
+  const s = res.settings;
+  $('sPanelType').value = s.panel_type || 'auto';
+  $('sPanelUrl').value = s.panel_url || '';
+  $('sPanelUser').value = s.panel_user || '';
+  $('sLogPath').value = s.access_log_path || '';
+  $('sTgChat').value = s.tg_chat_id || '';
+  $('detectedBox').textContent = 'پنل‌های شناسایی‌شده روی سرور: ' + (res.detected_panels.map(p => `${p.title} (${p.url || p.access_log})`).join(' | ') || 'موردی یافت نشد');
+}
+
+async function saveSettings() {
+  $('saveMsg').textContent = 'در حال ذخیره...';
+  const res = await api('/api/settings', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({
+      panel_type: $('sPanelType').value, panel_url: $('sPanelUrl').value,
+      panel_user: $('sPanelUser').value, panel_pass: $('sPanelPass').value,
+      access_log_path: $('sLogPath').value, tg_bot_token: $('sTgToken').value,
+      tg_chat_id: $('sTgChat').value, new_password: $('sNewPass').value
+    })
+  });
+  $('saveMsg').textContent = `ذخیره شد ✅ (${res.synced_users} کاربر همگام‌سازی شد)`;
+  loadOverview();
+}
+
+async function autoConnect() {
+  $('saveMsg').textContent = 'در حال تشخیص خودکار...';
+  const res = await api('/api/auto-connect', {method:'POST'});
+  $('saveMsg').textContent = `پنل ${res.panel_type} متصل شد (${res.synced_users} کاربر)`;
+  loadSettings(); loadOverview(); loadUsers();
+}
+
+async function openUser(uname) {
+  const res = await api('/api/users/' + encodeURIComponent(uname));
+  const u = res.user;
+  $('mTitle').textContent = '👤 جزئیات کاربر: ' + u.username;
+  $('mMeta').innerHTML = `
+    <div>وضعیت: ${u.is_online ? '<span class="badge-on">آنلاین</span>' : '<span class="badge-off">آفلاین</span>'} · کانفیگ: <b>${esc(u.inbound || '—')}</b></div>
+    <div>آخرین IP دستگاه: <code class="mono">${esc(u.last_ip || '—')}</code> · موقعیت: <b>${esc(u.last_country || '—')} (${esc(u.last_city || '—')})</b> · اپراتور: <b>${esc(u.last_isp || '—')}</b></div>
+    <div>مصرف: <b>${fmtBytes(u.used_bytes)} / ${u.total_bytes ? fmtBytes(u.total_bytes) : '∞'}</b></div>
+  `;
+  $('mDomains').innerHTML = (u.top_domains || []).map(d => `
+    <tr>
+      <td class="mono">${esc(d.domain)}</td>
+      <td><b>${d.hits}</b></td>
+      <td class="mono">${esc(d.client_ip || '—')} (${esc(d.country_code || '')} ${esc(d.city || '')})</td>
+      <td>${fmtTime(d.last_seen)}</td>
+    </tr>
+  `).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--muted);">هنوز سایتی ثبت نشده است.</td></tr>';
+  $('userModal').classList.remove('hidden');
+}
+function closeModal() { $('userModal').classList.add('hidden'); }
+
+async function refreshAll() {
+  try {
+    await loadOverview();
+    if (currentTab === 'users') await loadUsers();
+    else if (currentTab === 'visits') await loadVisits();
+    else if (currentTab === 'sensitive') await loadSensitive();
+    else if (currentTab === 'settings') await loadSettings();
+  } catch (e) {}
+}
+
+(async function init() {
+  try {
+    await api('/api/me');
+    showApp();
+    await refreshAll();
+    setInterval(() => { if (!$('appView').classList.contains('hidden') && currentTab !== 'settings') refreshAll(); }, 5000);
+  } catch (e) { showLogin(); }
+})();
+</script>
+</body>
+</html>
