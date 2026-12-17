@@ -337,8 +337,11 @@ class PanelSyncClient:
                         continue
                     payload = await resp.json()
                     obj = payload.get("obj") if isinstance(payload, dict) else payload
-                    if path.endswith("/clients/list") and isinstance(obj, list):
-                        for c in obj:
+                    if path.endswith("/clients/list"):
+                        clist = obj.get("clients") if isinstance(obj, dict) else obj
+                        if not isinstance(clist, list):
+                            continue
+                        for c in clist:
                             uname = str(c.get("email") or "").strip()
                             if uname and uname not in seen:
                                 seen[uname] = {
