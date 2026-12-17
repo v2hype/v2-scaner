@@ -111,20 +111,25 @@ class TrafficCollector:
         if ip in self._geo_inflight:
             return await self._geo_inflight[ip]
 
-        async def _lookup() -> dict[str, str]:
-            geo: dict[str, str] = {}
+        async def _lookup() -> dict[str, Any]:
+            geo: dict[str, Any] = {}
             if self._http and not self._http.closed:
                 with contextlib.suppress(Exception):
-                    url = f"http://ip-api.com/json/{ip}?fields=status,country,countryCode,city,isp"
+                    url = f"http://ip-api.com/json/{ip}?fields=status,country,countryCode,city,lat,lon,isp,as,mobile"
                     async with self._http.get(url) as resp:
                         if resp.status == 200:
                             data = await resp.json()
                             if data.get("status") == "success":
+                                as_raw = str(data.get("as") or "")
                                 geo = {
                                     "country": str(data.get("country") or ""),
                                     "country_code": str(data.get("countryCode") or ""),
                                     "city": str(data.get("city") or ""),
                                     "isp": str(data.get("isp") or ""),
+                                    "asn": as_raw.split()[0] if as_raw else "",
+                                    "lat": float(data.get("lat") or 0),
+                                    "lon": float(data.get("lon") or 0),
+                                    "is_mobile": 1 if data.get("mobile") else 0,
                                 }
             if geo:
                 with contextlib.suppress(Exception):
@@ -161,11 +166,25 @@ class TrafficCollector:
                 json={"chat_id": chat_id, "text": text, "parse_mode": "HTML", "disable_web_page_preview": True},
             )
 
+    @staticmethod
+    def _infer_device(domain: str, geo: dict[str, Any]) -> str:
+        d = domain.lower()
+        os_hint = ""
+        if any(k in d for k in ("apple.com", "icloud.com", "mzstatic.com", "itunes.apple")):
+            os_hint = "iOS / Apple"
+        elif any(k in d for k in ("googleapis.com", "gstatic.com", "gvt2.com", "android.com")):
+            os_hint = "Android"
+        elif any(k in d for k in ("microsoft.com", "windowsupdate.com", "msftconnecttest")):
+            os_hint = "Windows"
+        net_kind = "Mobile (Cellular)" if geo.get("is_mobile") else "Wi-Fi / Broadband"
+        return f"{os_hint} · {net_kind}" if os_hint else net_kind
+
     async def process_line(self, line: str) -> None:
         ev = parse_access_line(line)
         if ev is None:
             return
         geo = await self.resolve_geo(ev.client_ip) if ev.client_ip else {}
+        dev = self._infer_device(ev.domain, geo) if (geo or ev.domain) else ""
         alerts = await self.db.record_visit(
             username=ev.username,
             domain=ev.domain,
@@ -175,6 +194,7 @@ class TrafficCollector:
             protocol=ev.protocol,
             inbound=ev.inbound,
             panel_type=self.panel_type_active,
+            device_info=dev,
         )
         for al in alerts:
             await self._send_telegram_alert(al)

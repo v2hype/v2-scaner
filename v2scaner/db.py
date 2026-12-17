@@ -103,15 +103,39 @@ class ScannerDB:
                 country_code TEXT DEFAULT '',
                 city TEXT DEFAULT '',
                 isp TEXT DEFAULT '',
+                asn TEXT DEFAULT '',
+                lat REAL DEFAULT 0,
+                lon REAL DEFAULT 0,
+                is_mobile INTEGER DEFAULT 0,
                 updated_at INTEGER NOT NULL
             );
             """
         )
+        for tbl, col_def in (
+            ("visits", "asn TEXT DEFAULT ''"),
+            ("visits", "lat REAL DEFAULT 0"),
+            ("visits", "lon REAL DEFAULT 0"),
+            ("visits", "is_mobile INTEGER DEFAULT 0"),
+            ("visits", "device_info TEXT DEFAULT ''"),
+            ("users_live", "last_asn TEXT DEFAULT ''"),
+            ("users_live", "last_lat REAL DEFAULT 0"),
+            ("users_live", "last_lon REAL DEFAULT 0"),
+            ("users_live", "last_is_mobile INTEGER DEFAULT 0"),
+            ("users_live", "device_info TEXT DEFAULT ''"),
+            ("geo_cache", "asn TEXT DEFAULT ''"),
+            ("geo_cache", "lat REAL DEFAULT 0"),
+            ("geo_cache", "lon REAL DEFAULT 0"),
+            ("geo_cache", "is_mobile INTEGER DEFAULT 0"),
+        ):
+            try:
+                await self.conn.execute(f"ALTER TABLE {tbl} ADD COLUMN {col_def}")
+            except Exception:
+                pass
         await self.conn.commit()
 
-    async def get_geo(self, ip: str) -> dict[str, str] | None:
+    async def get_geo(self, ip: str) -> dict[str, Any] | None:
         async with self.conn.execute(
-            "SELECT country, country_code, city, isp, updated_at FROM geo_cache WHERE ip = ?", (ip,)
+            "SELECT country, country_code, city, isp, asn, lat, lon, is_mobile, updated_at FROM geo_cache WHERE ip = ?", (ip,)
         ) as cur:
             row = await cur.fetchone()
         if not row:
@@ -123,18 +147,26 @@ class ScannerDB:
             "country_code": row["country_code"] or "",
             "city": row["city"] or "",
             "isp": row["isp"] or "",
+            "asn": row["asn"] or "",
+            "lat": float(row["lat"] or 0),
+            "lon": float(row["lon"] or 0),
+            "is_mobile": int(row["is_mobile"] or 0),
         }
 
-    async def set_geo(self, ip: str, geo: dict[str, str]) -> None:
+    async def set_geo(self, ip: str, geo: dict[str, Any]) -> None:
         await self.conn.execute(
             """
-            INSERT INTO geo_cache (ip, country, country_code, city, isp, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO geo_cache (ip, country, country_code, city, isp, asn, lat, lon, is_mobile, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(ip) DO UPDATE SET
               country=excluded.country,
               country_code=excluded.country_code,
               city=excluded.city,
               isp=excluded.isp,
+              asn=excluded.asn,
+              lat=excluded.lat,
+              lon=excluded.lon,
+              is_mobile=excluded.is_mobile,
               updated_at=excluded.updated_at
             """,
             (
@@ -143,6 +175,10 @@ class ScannerDB:
                 geo.get("country_code", ""),
                 geo.get("city", ""),
                 geo.get("isp", ""),
+                geo.get("asn", ""),
+                float(geo.get("lat") or 0),
+                float(geo.get("lon") or 0),
+                int(geo.get("is_mobile") or 0),
                 int(time.time()),
             ),
         )
@@ -151,12 +187,14 @@ class ScannerDB:
     async def upsert_panel_users(self, users: list[dict[str, Any]], panel_type: str) -> None:
         if not users:
             return
+        now = int(time.time())
         for u in users:
+            online_ts = now if u.get("is_online") else 0
             await self.conn.execute(
                 """
                 INSERT INTO users_live (
-                    username, panel_type, status, used_bytes, total_bytes, expire_at, sub_url, inbound
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    username, panel_type, status, used_bytes, total_bytes, expire_at, sub_url, inbound, last_seen
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(username) DO UPDATE SET
                     panel_type=excluded.panel_type,
                     status=excluded.status,
@@ -164,7 +202,8 @@ class ScannerDB:
                     total_bytes=excluded.total_bytes,
                     expire_at=excluded.expire_at,
                     sub_url=CASE WHEN excluded.sub_url != '' THEN excluded.sub_url ELSE users_live.sub_url END,
-                    inbound=CASE WHEN excluded.inbound != '' THEN excluded.inbound ELSE users_live.inbound END
+                    inbound=CASE WHEN excluded.inbound != '' THEN excluded.inbound ELSE users_live.inbound END,
+                    last_seen=CASE WHEN excluded.last_seen > users_live.last_seen THEN excluded.last_seen ELSE users_live.last_seen END
                 """,
                 (
                     u["username"],
@@ -175,6 +214,7 @@ class ScannerDB:
                     int(u.get("expire_at") or 0),
                     u.get("sub_url") or "",
                     u.get("inbound") or "",
+                    online_ts,
                 ),
             )
         await self.conn.commit()
@@ -186,44 +226,55 @@ class ScannerDB:
         domain: str,
         dest_port: int = 443,
         client_ip: str = "",
-        geo: dict[str, str] | None = None,
+        geo: dict[str, Any] | None = None,
         protocol: str = "",
         inbound: str = "",
         panel_type: str = "",
+        device_info: str = "",
         seen_at: int | None = None,
     ) -> list[dict[str, Any]]:
         ts = int(seen_at or time.time())
         g = geo or {}
-        country = g.get("country", "")
-        cc = g.get("country_code", "")
-        city = g.get("city", "")
-        isp = g.get("isp", "")
+        country = str(g.get("country") or "")
+        cc = str(g.get("country_code") or "")
+        city = str(g.get("city") or "")
+        isp = str(g.get("isp") or "")
+        asn = str(g.get("asn") or "")
+        lat = float(g.get("lat") or 0)
+        lon = float(g.get("lon") or 0)
+        is_mob = int(g.get("is_mobile") or 0)
 
         await self.conn.execute(
             """
-            INSERT INTO visits (username, domain, dest_port, client_ip, country, country_code, city, isp, protocol, inbound, seen_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO visits (username, domain, dest_port, client_ip, country, country_code, city, isp, asn, lat, lon, is_mobile, device_info, protocol, inbound, seen_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (username, domain, dest_port, client_ip, country, cc, city, isp, protocol, inbound, ts),
+            (username, domain, dest_port, client_ip, country, cc, city, isp, asn, lat, lon, is_mob, device_info, protocol, inbound, ts),
         )
         await self.conn.execute(
             """
             INSERT INTO users_live (
                 username, panel_type, last_ip, last_country, last_country_code, last_city, last_isp,
+                last_asn, last_lat, last_lon, last_is_mobile, device_info,
                 last_domain, last_seen, total_hits, inbound
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
             ON CONFLICT(username) DO UPDATE SET
                 last_ip=CASE WHEN excluded.last_ip != '' THEN excluded.last_ip ELSE users_live.last_ip END,
                 last_country=CASE WHEN excluded.last_country != '' THEN excluded.last_country ELSE users_live.last_country END,
                 last_country_code=CASE WHEN excluded.last_country_code != '' THEN excluded.last_country_code ELSE users_live.last_country_code END,
                 last_city=CASE WHEN excluded.last_city != '' THEN excluded.last_city ELSE users_live.last_city END,
                 last_isp=CASE WHEN excluded.last_isp != '' THEN excluded.last_isp ELSE users_live.last_isp END,
+                last_asn=CASE WHEN excluded.last_asn != '' THEN excluded.last_asn ELSE users_live.last_asn END,
+                last_lat=CASE WHEN excluded.last_lat != 0 THEN excluded.last_lat ELSE users_live.last_lat END,
+                last_lon=CASE WHEN excluded.last_lon != 0 THEN excluded.last_lon ELSE users_live.last_lon END,
+                last_is_mobile=CASE WHEN excluded.last_ip != '' THEN excluded.last_is_mobile ELSE users_live.last_is_mobile END,
+                device_info=CASE WHEN excluded.device_info != '' THEN excluded.device_info ELSE users_live.device_info END,
                 last_domain=excluded.last_domain,
                 last_seen=MAX(users_live.last_seen, excluded.last_seen),
                 total_hits=users_live.total_hits + 1,
                 inbound=CASE WHEN excluded.inbound != '' THEN excluded.inbound ELSE users_live.inbound END
             """,
-            (username, panel_type, client_ip, country, cc, city, isp, domain, ts, inbound),
+            (username, panel_type, client_ip, country, cc, city, isp, asn, lat, lon, is_mob, device_info, domain, ts, inbound),
         )
 
         matched = await self.match_sensitive(domain)

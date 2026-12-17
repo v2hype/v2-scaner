@@ -48,11 +48,21 @@
   }
   .brand { display:flex; align-items:center; gap:10px; }
   .logo-badge {
-    width:38px; height:38px; border-radius:12px;
-    background:linear-gradient(135deg,#2563eb,#0ea5e9); color:#fff;
-    display:grid; place-items:center; font-weight:900;
-    box-shadow:0 8px 18px rgba(37,99,235,.28);
+    position:relative; width:42px; height:42px; border-radius:13px;
+    background:linear-gradient(145deg,#0b1220,#111c33);
+    border:1.5px solid rgba(16,185,129,.55); color:#34d399;
+    display:grid; place-items:center;
+    box-shadow:0 8px 20px rgba(16,185,129,.22), inset 0 1px 1px rgba(255,255,255,.12);
+    overflow:hidden;
   }
+  .logo-badge::after {
+    content:""; position:absolute; inset:-4px; border-radius:16px;
+    border:1.5px solid rgba(14,165,233,.45);
+    animation:radarPing 2.2s ease-out infinite;
+    pointer-events:none;
+  }
+  @keyframes radarPing { 0%{transform:scale(.85);opacity:.85} 100%{transform:scale(1.25);opacity:0} }
+  .svg-ico { width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:2.1; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
   .brand-title { font-family:'Outfit',sans-serif; font-weight:900; font-size:19px; letter-spacing:-.3px; }
   .brand-sub { font-size:11px; color:var(--muted); font-weight:600; }
 
@@ -151,7 +161,7 @@
   <div class="login-card">
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px;">
       <div class="logo-badge">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 3"/></svg>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
       </div>
       <div>
         <div class="brand-title">v2-scaner</div>
@@ -176,7 +186,7 @@
   <header class="topbar">
     <div class="brand">
       <div class="logo-badge">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 3"/></svg>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
       </div>
       <div>
         <div class="brand-title">v2-scaner <span style="font-size:11px;color:var(--blue);">by SpeediT</span></div>
@@ -185,8 +195,14 @@
     </div>
     <div class="top-actions">
       <span class="pill"><span class="dot" id="logDot"></span><span id="logStatus">لاگ زنده</span></span>
-      <button class="btn btn-ghost" onclick="toggleTheme()" title="تغییر تم">🌓 تم</button>
-      <button class="btn btn-ghost" onclick="refreshAll()">🔄 بروزرسانی</button>
+      <button class="btn btn-ghost" onclick="toggleTheme()" title="تغییر تم">
+        <svg class="svg-ico" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <span>تم</span>
+      </button>
+      <button class="btn btn-ghost" onclick="refreshAll()">
+        <svg class="svg-ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        <span>بروزرسانی</span>
+      </button>
       <button class="btn btn-red" onclick="doLogout()">خروج</button>
     </div>
   </header>
@@ -203,16 +219,28 @@
 
     <!-- Nav Tabs -->
     <nav class="tabs">
-      <button class="tab active" onclick="switchTab('users', this)">👥 کاربران زنده</button>
-      <button class="tab" onclick="switchTab('visits', this)">🌐 ترافیک و سایت‌ها</button>
-      <button class="tab" onclick="switchTab('sensitive', this)">🚨 سایت‌های حساس و هشدارها</button>
-      <button class="tab" onclick="switchTab('settings', this)">⚙️ اتصال پنل و تنظیمات</button>
+      <button class="tab active" onclick="switchTab('users', this)">
+        <svg class="svg-ico" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span>کاربران زنده</span>
+      </button>
+      <button class="tab" onclick="switchTab('visits', this)">
+        <svg class="svg-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        <span>ترافیک و سایت‌ها</span>
+      </button>
+      <button class="tab" onclick="switchTab('sensitive', this)">
+        <svg class="svg-ico" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <span>سایت‌های حساس و هشدارها</span>
+      </button>
+      <button class="tab" onclick="switchTab('settings', this)">
+        <svg class="svg-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>اتصال پنل و تنظیمات</span>
+      </button>
     </nav>
 
     <!-- Tab: Users -->
     <section id="tab-users" class="card">
       <div class="card-head">
-        <div class="card-title">👥 لیست زنده کاربران پنل (کلیک روی کاربر = مشاهده سایت‌های بازدیدشده)</div>
+        <div class="card-title">لیست زنده کاربران پنل (کلیک روی کاربر = مشاهده جزئیات و سایت‌ها)</div>
         <div class="toolbar">
           <input id="userSearch" class="inp" placeholder="جستجوی نام کاربر، دامنه، IP یا کشور..." oninput="loadUsers()" style="min-width:250px;" />
           <label class="pill" style="cursor:pointer;"><input type="checkbox" id="onlineOnly" onchange="loadUsers()" /> فقط آنلاین‌ها</label>
@@ -223,10 +251,11 @@
           <thead>
             <tr>
               <th>نام کاربر / کانفیگ</th>
-              <th>وضعیت لحظه‌ای</th>
-              <th>آخرین سایت بازدیدشده</th>
+              <th>وضعیت</th>
+              <th>آخرین سایت</th>
               <th>آی‌پی دستگاه</th>
-              <th>موقعیت دستگاه و ISP</th>
+              <th>دستگاه و موبایل</th>
+              <th>موقعیت دقیق و اپراتور</th>
               <th>مصرف</th>
               <th>آخرین فعالیت</th>
             </tr>
@@ -239,7 +268,7 @@
     <!-- Tab: Live Visits -->
     <section id="tab-visits" class="card hidden">
       <div class="card-head">
-        <div class="card-title">🌐 جریان زنده سایت‌های بازدیدشده</div>
+        <div class="card-title">جریان زنده سایت‌های بازدیدشده</div>
         <div class="toolbar">
           <input id="visitSearch" class="inp" placeholder="فیلتر بر اساس نام کاربر، دامنه یا IP..." oninput="loadVisits()" style="min-width:250px;" />
         </div>
@@ -264,16 +293,16 @@
     <!-- Tab: Sensitive Sites -->
     <section id="tab-sensitive" class="hidden">
       <div class="card">
-        <div class="card-head"><div class="card-title">🎯 تعریف سایت یا کلمه کلیدی حساس</div></div>
+        <div class="card-head"><div class="card-title">تعریف سایت یا کلمه کلیدی حساس</div></div>
         <div class="toolbar">
           <input id="sensPat" class="inp" placeholder="مثال: instagram.com یا *.binance.com" style="min-width:260px;" />
           <input id="sensNote" class="inp" placeholder="توضیح (اختیاری)" />
-          <button class="btn btn-red" onclick="addSensitive()">➕ افزودن به لیست حساس</button>
+          <button class="btn btn-red" onclick="addSensitive()">افزودن به لیست حساس</button>
         </div>
         <div id="sensList" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;"></div>
       </div>
       <div class="card">
-        <div class="card-head"><div class="card-title">🚨 گزارش لحظه‌ای ورود کاربران به سایت‌های حساس</div></div>
+        <div class="card-head"><div class="card-title">گزارش لحظه‌ای ورود کاربران به سایت‌های حساس</div></div>
         <div class="table-wrap">
           <table>
             <thead>
@@ -295,8 +324,8 @@
     <!-- Tab: Settings -->
     <section id="tab-settings" class="card hidden">
       <div class="card-head">
-        <div class="card-title">⚙️ اتصال مستقیم به پنل VPN و تنظیمات هشدار</div>
-        <button class="btn btn-green" onclick="autoConnect()">⚡ تشخیص خودکار و اتصال به پنل</button>
+        <div class="card-title">اتصال مستقیم به پنل VPN و تنظیمات هشدار</div>
+        <button class="btn btn-green" onclick="autoConnect()">تشخیص خودکار و اتصال به پنل</button>
       </div>
       <div id="detectedBox" style="margin-bottom:14px;font-size:12px;color:var(--muted);"></div>
       <div class="grid2">
@@ -311,7 +340,7 @@
             <option value="hmpanel">HMPanel</option>
           </select>
         </div>
-        <div class="field"><label>آدرس پنل (اختیاری برای پنل محلی)</label><input id="sPanelUrl" class="inp" placeholder="http://127.0.0.1:2053" /></div>
+        <div class="field"><label>آدرس پنل (مثال: https://panel.domain.com:2053/path)</label><input id="sPanelUrl" class="inp" placeholder="http://127.0.0.1:2053" /></div>
         <div class="field"><label>نام کاربری پنل</label><input id="sPanelUser" class="inp" /></div>
         <div class="field"><label>رمز عبور پنل (یا API Token)</label><input id="sPanelPass" type="password" class="inp" placeholder="در صورت تغییر وارد کنید" /></div>
         <div class="field"><label>مسیر فایل access.log (اختیاری)</label><input id="sLogPath" class="inp" placeholder="/var/log/x-ui/access.log" /></div>
@@ -319,7 +348,7 @@
         <div class="field"><label>آیدی عددی ادمین تلگرام (Chat ID)</label><input id="sTgChat" class="inp" placeholder="123456789" /></div>
         <div class="field"><label>رمز جدید پنل وب v2-scaner (اختیاری)</label><input id="sNewPass" type="password" class="inp" placeholder="رمز جدید..." /></div>
       </div>
-      <button class="btn btn-primary" onclick="saveSettings()">💾 ذخیره تنظیمات و همگام‌سازی</button>
+      <button class="btn btn-primary" onclick="saveSettings()">ذخیره تنظیمات و همگام‌سازی</button>
       <span id="saveMsg" style="margin-right:10px;font-size:12px;font-weight:700;color:var(--green);"></span>
     </section>
   </main>
@@ -329,8 +358,8 @@
 <div id="userModal" class="modal-bg hidden" onclick="if(event.target===this)closeModal()">
   <div class="modal">
     <div class="card-head">
-      <div class="card-title" id="mTitle">👤 جزئیات کاربر</div>
-      <button class="btn btn-ghost" onclick="closeModal()">✖ بستن</button>
+      <div class="card-title" id="mTitle">جزئیات کاربر</div>
+      <button class="btn btn-ghost" onclick="closeModal()">بستن</button>
     </div>
     <div id="mMeta" style="margin-bottom:14px;font-size:13px;line-height:1.9;"></div>
     <div class="table-wrap">
@@ -399,7 +428,7 @@ async function loadOverview() {
   $('kOffline').textContent = d.offline_users;
   $('kVisits').textContent = d.visits_24h;
   $('kAlerts').textContent = d.alerts_24h;
-  $('panelBadgeText').textContent = `پنل متصل: ${d.panel_type || 'auto'} (${d.panel_connected ? 'متصل ✅' : 'در انتظار اتصال'})`;
+  $('panelBadgeText').textContent = `پنل متصل: ${d.panel_type || 'auto'} (${d.panel_connected ? 'متصل' : 'در انتظار اتصال'})`;
   $('logDot').className = 'dot' + (d.log_active ? '' : ' off');
   $('logStatus').textContent = d.log_active ? 'لاگ زنده فعال' : 'لاگ غیرفعال';
 }
@@ -414,11 +443,12 @@ async function loadUsers() {
       <td>${u.is_online ? '<span class="badge-on"><span class="dot"></span>آنلاین</span>' : '<span class="badge-off">آفلاین</span>'}</td>
       <td class="mono">${esc(u.last_domain || '—')}</td>
       <td class="mono">${esc(u.last_ip || '—')}</td>
-      <td>${u.last_country ? `${esc(u.last_country_code)} · ${esc(u.last_country)} (${esc(u.last_city)})<div class="brand-sub">${esc(u.last_isp)}</div>` : '—'}</td>
+      <td>${esc(u.device_info || (u.last_is_mobile ? 'Mobile' : '—'))}</td>
+      <td>${u.last_country ? `${esc(u.last_country_code)} · ${esc(u.last_country)} (${esc(u.last_city)})<div class="brand-sub">${esc(u.last_isp)} ${esc(u.last_asn)}</div>` : '—'}</td>
       <td>${fmtBytes(u.used_bytes)} / ${u.total_bytes ? fmtBytes(u.total_bytes) : '∞'}</td>
       <td>${fmtTime(u.last_seen)}</td>
     </tr>
-  `).join('') || '<tr><td colspan="7" style="text-align:center;color:var(--muted);">کاربری یافت نشد.</td></tr>';
+  `).join('') || '<tr><td colspan="8" style="text-align:center;color:var(--muted);">کاربری یافت نشد.</td></tr>';
 }
 
 async function loadVisits() {
@@ -439,7 +469,7 @@ async function loadVisits() {
 async function loadSensitive() {
   const res = await api('/api/sensitive');
   $('sensList').innerHTML = res.rules.map(r => `
-    <span class="pill">${esc(r.pattern)} <button class="btn btn-red" style="padding:2px 7px;font-size:11px;" onclick="delSensitive(${r.id})">✖</button></span>
+    <span class="pill">${esc(r.pattern)} <button class="btn btn-red" style="padding:2px 7px;font-size:11px;" onclick="delSensitive(${r.id})">حذف</button></span>
   `).join('') || '<span class="brand-sub">هیچ سایت حساسی تعریف نشده است.</span>';
 
   $('alertsBody').innerHTML = res.alerts.map(a => `
@@ -488,7 +518,7 @@ async function saveSettings() {
       tg_chat_id: $('sTgChat').value, new_password: $('sNewPass').value
     })
   });
-  $('saveMsg').textContent = `ذخیره شد ✅ (${res.synced_users} کاربر همگام‌سازی شد)`;
+  $('saveMsg').textContent = `ذخیره شد (${res.synced_users} کاربر همگام‌سازی شد)`;
   loadOverview();
 }
 
@@ -502,10 +532,12 @@ async function autoConnect() {
 async function openUser(uname) {
   const res = await api('/api/users/' + encodeURIComponent(uname));
   const u = res.user;
-  $('mTitle').textContent = '👤 جزئیات کاربر: ' + u.username;
+  $('mTitle').textContent = 'جزئیات کاربر: ' + u.username;
+  const coords = (u.last_lat && u.last_lon) ? `${Number(u.last_lat).toFixed(4)}, ${Number(u.last_lon).toFixed(4)}` : '—';
   $('mMeta').innerHTML = `
     <div>وضعیت: ${u.is_online ? '<span class="badge-on">آنلاین</span>' : '<span class="badge-off">آفلاین</span>'} · کانفیگ: <b>${esc(u.inbound || '—')}</b></div>
-    <div>آخرین IP دستگاه: <code class="mono">${esc(u.last_ip || '—')}</code> · موقعیت: <b>${esc(u.last_country || '—')} (${esc(u.last_city || '—')})</b> · اپراتور: <b>${esc(u.last_isp || '—')}</b></div>
+    <div>آی‌پی دستگاه: <code class="mono">${esc(u.last_ip || '—')}</code> · نوع دستگاه: <b>${esc(u.device_info || '—')}</b></div>
+    <div>موقعیت دقیق: <b>${esc(u.last_country || '—')} (${esc(u.last_city || '—')})</b> · مختصات: <code class="mono">${coords}</code> · اپراتور: <b>${esc(u.last_isp || '—')} ${esc(u.last_asn || '')}</b></div>
     <div>مصرف: <b>${fmtBytes(u.used_bytes)} / ${u.total_bytes ? fmtBytes(u.total_bytes) : '∞'}</b></div>
   `;
   $('mDomains').innerHTML = (u.top_domains || []).map(d => `

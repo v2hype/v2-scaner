@@ -196,12 +196,12 @@ class PanelSyncClient:
                 if not self.cfg.panel_url and detected[0].url:
                     self.cfg.panel_url = detected[0].url
 
-        # 1. Try local 3x-ui / Nova-X SQLite DB if accessible (zero auth friction)
+        # 1. Try local 3x-ui / Nova-X SQLite DB only if it actually contains users
         if ptype in ("xui", "nova", "auto"):
             for dbp in COMMON_XUI_DBS:
                 if Path(dbp).is_file():
                     users = self._read_local_xui_db(dbp)
-                    if users is not None:
+                    if users:
                         return ptype if ptype != "auto" else "xui", users, True
 
         base = (self.cfg.panel_url or "").strip().rstrip("/")
@@ -265,7 +265,7 @@ class PanelSyncClient:
                     "sub_url": "",
                     "inbound": f"{r['protocol']} · {inb_name}",
                 }
-        return list(seen.values())
+        return list(seen.values()) if seen else None
 
     async def _fetch_marzban_like(self, http: aiohttp.ClientSession, base: str, ssl_opt: Any) -> list[dict[str, Any]]:
         token = self.cfg.panel_token.strip()
@@ -309,6 +309,19 @@ class PanelSyncClient:
                 resp.raise_for_status()
 
         seen: dict[str, dict[str, Any]] = {}
+        onlines: set[str] = set()
+        for opath in ("/panel/api/clients/onlines", "/panel/api/inbounds/onlines"):
+            with contextlib.suppress(Exception):
+                async with http.post(f"{base}{opath}", headers=headers, ssl=ssl_opt) as resp:
+                    if resp.status == 200:
+                        pl = await resp.json()
+                        obj = pl.get("obj") if isinstance(pl, dict) else pl
+                        if isinstance(obj, list):
+                            for item in obj:
+                                onlines.add(str(item).split("-")[0].strip().lower())
+                            if onlines:
+                                break
+
         for path in ("/panel/api/clients/list", "/panel/api/inbounds/list"):
             with contextlib.suppress(Exception):
                 async with http.get(f"{base}{path}", headers=headers, ssl=ssl_opt) as resp:
@@ -328,6 +341,7 @@ class PanelSyncClient:
                                     "expire_at": int(c.get("expiryTime") or 0) // 1000,
                                     "sub_url": "",
                                     "inbound": "modern-clients",
+                                    "is_online": uname.lower() in onlines,
                                 }
                     elif isinstance(obj, list):
                         for inb in obj:
@@ -337,17 +351,39 @@ class PanelSyncClient:
                                 settings = json.loads(inb.get("settings") or "{}")
                             except Exception:
                                 settings = {}
+                            stats_map = {
+                                str(cs.get("email") or "").lower(): cs
+                                for cs in (inb.get("clientStats") or [])
+                                if isinstance(cs, dict) and cs.get("email")
+                            }
                             for c in settings.get("clients") or []:
                                 uname = str(c.get("email") or "").strip()
                                 if uname and uname not in seen:
+                                    st = stats_map.get(uname.lower()) or {}
+                                    used = int(st.get("up") or 0) + int(st.get("down") or 0)
                                     seen[uname] = {
                                         "username": uname,
                                         "status": "active" if c.get("enable", True) else "disabled",
-                                        "used_bytes": 0,
-                                        "total_bytes": int(c.get("totalGB") or 0),
+                                        "used_bytes": used,
+                                        "total_bytes": int(c.get("totalGB") or st.get("total") or 0),
                                         "expire_at": int(c.get("expiryTime") or 0) // 1000,
                                         "sub_url": "",
                                         "inbound": f"{proto} · {remark}",
+                                        "is_online": uname.lower() in onlines,
+                                    }
+                            for uname_low, st in stats_map.items():
+                                uname = str(st.get("email") or uname_low).strip()
+                                if uname and uname not in seen:
+                                    used = int(st.get("up") or 0) + int(st.get("down") or 0)
+                                    seen[uname] = {
+                                        "username": uname,
+                                        "status": "active" if st.get("enable", True) else "disabled",
+                                        "used_bytes": used,
+                                        "total_bytes": int(st.get("total") or 0),
+                                        "expire_at": int(st.get("expiryTime") or 0) // 1000,
+                                        "sub_url": "",
+                                        "inbound": f"{proto} · {remark}",
+                                        "is_online": uname.lower() in onlines,
                                     }
         return list(seen.values())
 
