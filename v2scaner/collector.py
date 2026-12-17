@@ -60,12 +60,15 @@ def parse_access_line(line: str) -> ParsedAccessEvent | None:
         return None
     raw_src_ip, _src_port, proto, dest_host, dest_port_s, route_tag, email = m.groups()
     domain = dest_host.strip().strip(".").lower()
-    # Skip pure local/internal targets
-    if not domain or domain in ("localhost", "127.0.0.1", "::1"):
+    # Skip pure local/internal targets or truncated IPv6 fragments
+    if not domain or domain in ("localhost", "127.0.0.1", "::1") or domain.startswith("["):
         return None
     inbound = ""
-    if route_tag and "->" in route_tag:
-        inbound = route_tag.split("->", 1)[0].strip()
+    if route_tag:
+        for sep in (">>", "->"):
+            if sep in route_tag:
+                inbound = route_tag.split(sep, 1)[0].strip()
+                break
     return ParsedAccessEvent(
         username=email.strip(),
         domain=domain,
@@ -88,9 +91,23 @@ class TrafficCollector:
         self._stop = asyncio.Event()
         self._http: aiohttp.ClientSession | None = None
         self._geo_inflight: dict[str, asyncio.Task[dict[str, str]]] = {}
+        self._alias_map: dict[str, str] = {}
+
+    async def _sync_once(self, client: PanelSyncClient) -> None:
+        ptype, users, ok = await client.fetch_users()
+        self.panel_connected = ok
+        if ptype:
+            self.panel_type_active = ptype
+        if users:
+            for u in users:
+                if u.get("xray_id"):
+                    self._alias_map[str(u["xray_id"])] = u["username"]
+            await self.db.upsert_panel_users(users, self.panel_type_active)
 
     async def start(self) -> list[asyncio.Task[Any]]:
         self._http = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=8))
+        with contextlib.suppress(Exception):
+            await self._sync_once(PanelSyncClient(self.cfg))
         return [
             asyncio.create_task(self._panel_sync_loop(), name="v2scaner-panel-sync"),
             asyncio.create_task(self._log_tail_loop(), name="v2scaner-log-tail"),
@@ -183,10 +200,11 @@ class TrafficCollector:
         ev = parse_access_line(line)
         if ev is None:
             return
+        real_username = self._alias_map.get(ev.username, ev.username)
         geo = await self.resolve_geo(ev.client_ip) if ev.client_ip else {}
         dev = self._infer_device(ev.domain, geo) if (geo or ev.domain) else ""
         alerts = await self.db.record_visit(
-            username=ev.username,
+            username=real_username,
             domain=ev.domain,
             dest_port=ev.dest_port,
             client_ip=ev.client_ip,
@@ -208,6 +226,9 @@ class TrafficCollector:
                 if ptype:
                     self.panel_type_active = ptype
                 if users:
+                    for u in users:
+                        if u.get("xray_id"):
+                            self._alias_map[str(u["xray_id"])] = u["username"]
                     await self.db.upsert_panel_users(users, self.panel_type_active)
             except Exception as exc:
                 logger.debug("Panel sync error: %s", exc)
