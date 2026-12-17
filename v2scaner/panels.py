@@ -301,9 +301,17 @@ class PanelSyncClient:
         if self.cfg.panel_token:
             headers["Authorization"] = f"Bearer {self.cfg.panel_token}"
         elif self.cfg.panel_user:
+            with contextlib.suppress(Exception):
+                async with http.get(f"{base}/csrf-token", ssl=ssl_opt) as csrf_resp:
+                    if csrf_resp.status == 200:
+                        cj = await csrf_resp.json()
+                        tok = cj.get("token") or cj.get("csrfToken") or (cj.get("obj") if isinstance(cj.get("obj"), str) else "")
+                        if tok:
+                            headers["X-CSRF-Token"] = str(tok)
             async with http.post(
                 f"{base}/login",
                 data={"username": self.cfg.panel_user, "password": self.cfg.panel_pass},
+                headers=headers,
                 ssl=ssl_opt,
             ) as resp:
                 resp.raise_for_status()
